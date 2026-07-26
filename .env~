@@ -1,0 +1,5 @@
+DB_NAME=formdb
+DB_USER=root
+DB_PASSWORD=2green2c@yellow3
+DB_HOST=localhost
+PORT=3000

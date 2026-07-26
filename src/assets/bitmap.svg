@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="646"
+   height="220"
+   viewBox="0 0 646 220"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <g
+     id="layer1">
+    <text
+       xml:space="preserve"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:125.7px;font-family:Ramabhadra;-inkscape-font-specification:'Ramabhadra, Normal';font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:start;writing-mode:lr-tb;direction:ltr;text-anchor:start;fill:#e6e6e6;stroke-width:10.475"
+       x="160.50037"
+       y="123.2477"
+       id="text1"
+       transform="scale(0.84091807,1.1891765)"><tspan
+         id="tspan1"
+         x="160.50037"
+         y="123.2477"
+         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:125.7px;font-family:Ramabhadra;-inkscape-font-specification:'Ramabhadra, Normal';font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;fill:#e6e6e6;stroke-width:10.475">Custom-ui</tspan></text>
+    <rect
+       style="fill:#e6e6e6;stroke-width:1.00647"
+       id="rect1"
+       width="79.980957"
+       height="12.304762"
+       x="81.015182"
+       y="56.499882" />
+    <rect
+       style="fill:#e6e6e6"
+       id="rect3"
+       width="70.75238"
+       height="11.279366"
+       x="530.51587"
+       y="135.49812" />
+    <rect
+       style="fill:#ececec"
+       id="rect4"
+       width="11.279366"
+       height="63.574604"
+       x="81.142624"
+       y="57.969208" />
+  </g>
+</svg>

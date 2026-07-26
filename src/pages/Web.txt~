@@ -1,0 +1,26 @@
+<script setup>
+const imgUrl = new URL('./../assets/resp.svg', import.meta.url).href
+</script>
+
+<template>
+<div class="web">
+<h1>Web development</h1>
+
+</div>
+    
+   
+</template>
+
+<style scoped>
+div.web{
+width:100%;
+height:10rem;
+background:#333;
+text-align:left;
+padding:1rem;
+h1{
+
+color:#fff;
+font-size:30px;
+}
+</style>

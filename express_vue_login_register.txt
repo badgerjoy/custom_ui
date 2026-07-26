@@ -1,0 +1,479 @@
+vue3 + vite + express+ mysql comment system + login + register system complete example
+Thinking
+Kicking off 5 searches
+Looking at 66 sites
+Putting it all together
+An example of a full-stack comment, login, and registration system using Vue 3, Vite, Express, and MySQL requires multiple interconnected components. No single boilerplate will perfectly suit every need, but you can follow a clear pattern to build the project yourself using a proven approach with JWT (JSON Web Tokens) for authentication
+. 
+This guide outlines the complete process, including setting up the project, structuring the code, and writing the front-end and back-end logic. 
+1. Project setup
+Start by creating a parent directory to hold both your front-end (Vue) and back-end (Express) applications. 
+sh
+
+mkdir vue-express-app
+cd vue-express-app
+
+Use code with caution.
+Back-end setup
+Create the Express server directory and initialize it with npm. 
+sh
+
+mkdir server
+cd server
+npm init -y
+
+Use code with caution.
+Install the necessary back-end dependencies. 
+sh
+
+npm install express mysql2 dotenv bcryptjs jsonwebtoken
+npm install -D nodemon concurrently
+
+Use code with caution.
+
+    express: Handles server routes.
+    mysql2: Connects to your MySQL database.
+    dotenv: Manages environment variables for your database credentials.
+    bcryptjs: Encrypts user passwords before storing them.
+    jsonwebtoken: Creates JSON Web Tokens for authentication.
+    nodemon: Automatically restarts the server during development.
+    concurrently: Runs both the Vue and Express servers simultaneously. 
+
+Front-end setup
+Return to the root directory and create the Vue app using Vite. 
+sh
+
+cd ..
+npm create vue@latest client
+cd client
+npm install
+
+Use code with caution.
+Install the front-end dependencies for making API requests and managing state.
+sh
+
+npm install axios vue-router pinia
+
+Use code with caution.
+
+    axios: A promise-based HTTP client for making API calls.
+    vue-router: Manages client-side routing.
+    pinia: A lightweight state management library for Vue. 
+
+2. Database schema
+Use a MySQL client to create a database and the following tables. 
+sql
+
+CREATE DATABASE comment_system;
+
+USE comment_system;
+
+CREATE TABLE users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(255) UNIQUE NOT NULL,
+  password VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE comments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  content TEXT NOT NULL,
+  user_id INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+Use code with caution.
+3. Back-end development (server)
+Database connection
+Create a .env file in the server directory to store your database credentials securely. 
+
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=your_password
+DB_DATABASE=comment_system
+JWT_SECRET=super_secret_key
+PORT=3000
+
+Next, create a database connection file server/config/database.js. 
+javascript
+
+// server/config/database.js
+const mysql = require('mysql2/promise');
+require('dotenv').config();
+
+const pool = mysql.createPool({
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_DATABASE,
+});
+
+module.exports = pool;
+
+Use code with caution.
+Authentication routes
+Create server/routes/auth.js to handle registration and login. 
+javascript
+
+// server/routes/auth.js
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const pool = require('../config/database');
+
+const router = express.Router();
+
+// Register a new user
+router.post('/register', async (req, res) => {
+  const { username, password } = req.body;
+  try {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await pool.execute('INSERT INTO users (username, password) VALUES (?, ?)', [username, hashedPassword]);
+    res.status(201).json({ message: 'User registered successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Log in a user
+router.post('/login', async (req, res) => {
+  const { username, password } = req.body;
+  try {
+    const [rows] = await pool.execute('SELECT * FROM users WHERE username = ?', [username]);
+    const user = rows[0];
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+    const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    res.json({ token });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+module.exports = router;
+
+Use code with caution.
+Comments routes
+Create server/routes/comments.js to handle CRUD operations for comments.
+javascript
+
+// server/routes/comments.js
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const pool = require('../config/database');
+
+const router = express.Router();
+
+// Middleware to authenticate JWT
+const authenticateToken = (req, res, next) => {
+  const token = req.headers['authorization'];
+  if (!token) return res.sendStatus(401);
+  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
+    if (err) return res.sendStatus(403);
+    req.user = user;
+    next();
+  });
+};
+
+// Get all comments
+router.get('/', async (req, res) => {
+  try {
+    const [rows] = await pool.execute('SELECT c.id, c.content, u.username, c.created_at FROM comments c JOIN users u ON c.user_id = u.id ORDER BY c.created_at DESC');
+    res.json(rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Post a new comment
+router.post('/', authenticateToken, async (req, res) => {
+  const { content } = req.body;
+  const userId = req.user.id;
+  try {
+    await pool.execute('INSERT INTO comments (content, user_id) VALUES (?, ?)', [content, userId]);
+    res.status(201).json({ message: 'Comment posted successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+module.exports = router;
+
+Use code with caution.
+Main server file
+Create server/index.js to bring everything together. 
+javascript
+
+// server/index.js
+const express = require('express');
+const cors = require('cors');
+require('dotenv').config();
+
+const authRoutes = require('./routes/auth');
+const commentRoutes = require('./routes/comments');
+
+const app = express();
+const port = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json());
+
+app.use('/api/auth', authRoutes);
+app.use('/api/comments', commentRoutes);
+
+app.listen(port, () => {
+  console.log(`Server running on port ${port}`);
+});
+
+Use code with caution.
+Configure package.json 
+Add a dev script to server/package.json for easy development. 
+json
+
+"scripts": {
+  "start": "node index.js",
+  "dev": "nodemon index.js"
+}
+
+Use code with caution.
+4. Front-end development (client)
+State management (Pinia)
+Create client/src/stores/auth.js to manage the user's authentication state.
+javascript
+
+// client/src/stores/auth.js
+import { defineStore } from 'pinia';
+import axios from 'axios';
+
+const API_URL = 'http://localhost:3000/api/auth';
+
+export const useAuthStore = defineStore('auth', {
+  state: () => ({
+    token: localStorage.getItem('token') || null,
+  }),
+  getters: {
+    isAuthenticated: (state) => !!state.token,
+  },
+  actions: {
+    async register(username, password) {
+      await axios.post(`${API_URL}/register`, { username, password });
+    },
+    async login(username, password) {
+      const response = await axios.post(`${API_URL}/login`, { username, password });
+      this.token = response.data.token;
+      localStorage.setItem('token', this.token);
+    },
+    logout() {
+      this.token = null;
+      localStorage.removeItem('token');
+    },
+  },
+});
+
+Use code with caution.
+API client
+Create a centralized client/src/services/api.js to handle authenticated requests. 
+javascript
+
+// client/src/services/api.js
+import axios from 'axios';
+import { useAuthStore } from '@/stores/auth';
+
+const apiClient = axios.create({
+  baseURL: 'http://localhost:3000/api',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+apiClient.interceptors.request.use(config => {
+  const authStore = useAuthStore();
+  if (authStore.token) {
+    config.headers.Authorization = `${authStore.token}`;
+  }
+  return config;
+});
+
+export default apiClient;
+
+Use code with caution.
+Routing (vue-router)
+Create client/src/router/index.js to define your routes. 
+javascript
+
+// client/src/router/index.js
+import { createRouter, createWebHistory } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
+
+const routes = [
+  { path: '/', component: () => import('@/views/HomeView.vue') },
+  { path: '/login', component: () => import('@/views/LoginView.vue') },
+  { path: '/register', component: () => import('@/views/RegisterView.vue') },
+];
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+});
+
+router.beforeEach((to) => {
+  const authStore = useAuthStore();
+  if (!authStore.isAuthenticated && to.path === '/') {
+    return '/login';
+  }
+});
+
+export default router;
+
+Use code with caution.
+Front-end components
+You will need to create the following Vue components in client/src/views/. 
+client/src/views/RegisterView.vue
+A form to register new users.
+vue
+
+<template>
+  <form @submit.prevent="handleRegister">
+    <input type="text" v-model="username" placeholder="Username" required>
+    <input type="password" v-model="password" placeholder="Password" required>
+    <button type="submit">Register</button>
+  </form>
+</template>
+
+<script setup>
+import { ref } from 'vue';
+import { useAuthStore } from '@/stores/auth';
+import { useRouter } from 'vue-router';
+
+const authStore = useAuthStore();
+const router = useRouter();
+
+const username = ref('');
+const password = ref('');
+
+const handleRegister = async () => {
+  try {
+    await authStore.register(username.value, password.value);
+    router.push('/login');
+  } catch (error) {
+    console.error(error);
+  }
+};
+</script>
+
+Use code with caution.
+client/src/views/LoginView.vue
+A form for user login.
+vue
+
+<template>
+  <form @submit.prevent="handleLogin">
+    <input type="text" v-model="username" placeholder="Username" required>
+    <input type="password" v-model="password" placeholder="Password" required>
+    <button type="submit">Login</button>
+  </form>
+</template>
+
+<script setup>
+import { ref } from 'vue';
+import { useAuthStore } from '@/stores/auth';
+import { useRouter } from 'vue-router';
+
+const authStore = useAuthStore();
+const router = useRouter();
+
+const username = ref('');
+const password = ref('');
+
+const handleLogin = async () => {
+  try {
+    await authStore.login(username.value, password.value);
+    router.push('/');
+  } catch (error) {
+    console.error(error);
+  }
+};
+</script>
+
+Use code with caution.
+client/src/views/HomeView.vue
+The main application page, showing comments and allowing authenticated users to post new ones.
+vue
+
+<template>
+  <div>
+    <h1>Comment System</h1>
+    <div v-if="authStore.isAuthenticated">
+      <form @submit.prevent="postComment">
+        <textarea v-model="newComment" placeholder="Post a comment..." required></textarea>
+        <button type="submit">Post Comment</button>
+      </form>
+    </div>
+    <div v-else>
+      <p>Please <router-link to="/login">log in</router-link> to post a comment.</p>
+    </div>
+    <ul>
+      <li v-for="comment in comments" :key="comment.id">
+        <strong>{{ comment.username }}</strong>: {{ comment.content }}
+      </li>
+    </ul>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue';
+import { useAuthStore } from '@/stores/auth';
+import api from '@/services/api';
+
+const authStore = useAuthStore();
+const comments = ref([]);
+const newComment = ref('');
+
+const fetchComments = async () => {
+  try {
+    const response = await api.get('/comments');
+    comments.value = response.data;
+  } catch (error) {
+    console.error(error);
+  }
+};
+
+const postComment = async () => {
+  try {
+    await api.post('/comments', { content: newComment.value });
+    newComment.value = '';
+    fetchComments();
+  } catch (error) {
+    console.error(error);
+  }
+};
+
+onMounted(fetchComments);
+</script>
+
+Use code with caution.
+Configure concurrently
+In your root vue-express-app directory, add a package.json to make running both projects easy.
+json
+
+{
+  "name": "vue-express-app",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "concurrently \"npm run dev --prefix server\" \"npm run dev --prefix client\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
+
+Use code with caution.
+5. Running the application
+
+    Start MySQL and ensure it's running.
+    Navigate to the root directory (vue-express-app).
+    Run the application with npm start. 
+
+Both your Express back-end and Vue front-end will start. You can now access the front-end at http://localhost:5173. 
+
